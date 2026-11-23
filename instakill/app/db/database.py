@@ -1,6 +1,7 @@
-"""SQLite bootstrap for InstaKill."""
 import sqlite3
 from pathlib import Path
+from contextlib import contextmanager
+from collections.abc import Iterator
 
 DB_PATH = Path(__file__).resolve().parent.parent.parent / "instakill.db"
 SCHEMA = '''
@@ -35,11 +36,20 @@ CREATE INDEX IF NOT EXISTS idx_like_user ON "like"(user_id);
 CREATE INDEX IF NOT EXISTS idx_like_post ON "like"(post_id);
 '''
 
-def get_connection() -> sqlite3.Connection:
+@contextmanager
+def get_connection() -> Iterator[sqlite3.Connection]:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 def init_db() -> None:
     with get_connection() as conn:

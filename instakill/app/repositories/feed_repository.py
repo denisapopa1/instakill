@@ -48,10 +48,12 @@ class FeedRepository:
         }
         return candidates, signals
 
-    def get_learned_feed_data(self, user_id: int, popularity_days: int = 365) -> tuple[list[dict], list[str], dict[int, dict[str, int]], int]:
+    def get_learned_feed_data(self, user_id: int, popularity_days: int = 365, now: datetime | None = None) -> tuple[list[dict], list[str], dict[int, dict[str, int]], int]:
         '''Return candidates, liked-post text, per-post like counts and user activity.'''
-        now = datetime.now(timezone.utc)
-        cutoff = (now - timedelta(days=popularity_days)).replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S")
+        current = now or datetime.now(timezone.utc)
+        if current.tzinfo is None:
+            current = current.replace(tzinfo=timezone.utc)
+        cutoff = (current - timedelta(days=popularity_days)).replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S")
         with get_connection() as conn:
             candidates = self._candidate_query(conn, user_id)
             liked_contents = [str(row["content"]) for row in conn.execute(

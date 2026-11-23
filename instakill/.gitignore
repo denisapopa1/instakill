@@ -1,4 +1,25 @@
-instakill.db
+
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+
+# Testing
 .pytest_cache/
+.coverage
+htmlcov/
+
+# Generated evaluation data
+data/
+
+# Keep Week 7 evaluation reports
+!reports/

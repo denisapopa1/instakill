@@ -11,20 +11,22 @@ class FeedService:
         self.repository = repository
         self._learned_model = None
 
-    def get_feed(self, user_id: int, limit: int = 20, strategy: str = "for_you") -> list[dict]:
+    def get_feed(self, user_id: int, limit: int = 20, strategy: str = "for_you", *, now: datetime | None = None) -> list[dict]:
         if strategy not in {"for_you", "chronological", "learned"}:
             raise ValueError("strategy must be 'for_you', 'chronological' or 'learned'")
         if not self.repository.user_exists(user_id):
             raise LookupError(f"user {user_id} does not exist")
 
-        now = datetime.now(timezone.utc)
+        now = now or datetime.now(timezone.utc)
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=timezone.utc)
         if strategy == "learned":
             if self._learned_model is None:
                 self._learned_model = load_model()
             model = self._learned_model
             candidates, liked_contents, post_stats, user_like_count = (
                 self.repository.get_learned_feed_data(
-                    user_id, popularity_days=int(model["popularity_days"])
+                    user_id, popularity_days=int(model["popularity_days"]), now=now
                 )
             )
             candidates = [p for p in candidates if _timestamp(p["created_at"]) <= now.timestamp()]
