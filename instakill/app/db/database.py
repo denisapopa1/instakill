@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS post (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  user_id INTEGER NOT NULL REFERENCES user(id),
  content TEXT NOT NULL,
+ spam_status TEXT NOT NULL DEFAULT 'unchecked'
+   CHECK (spam_status IN ('ok', 'spam', 'unchecked')),
  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS follow (
@@ -54,6 +56,12 @@ def get_connection() -> Iterator[sqlite3.Connection]:
 def init_db() -> None:
     with get_connection() as conn:
         conn.executescript(SCHEMA)
+        # Existing Week 1-7 databases need a safe additive migration.
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(post)").fetchall()}
+        if "spam_status" not in columns:
+            conn.execute(
+                "ALTER TABLE post ADD COLUMN spam_status TEXT NOT NULL DEFAULT 'unchecked'"
+            )
 
 if __name__ == "__main__":
     init_db()

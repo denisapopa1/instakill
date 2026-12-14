@@ -81,3 +81,78 @@ The pure function `rank_feed(candidates, signals, now, weights, limit)` is in `a
 ## Implementation boundaries
 
 The API parses and formats requests in `app/main.py`; `FeedService` orchestrates the use case and supplies `now`; `FeedRepository` performs SQLite reads; and `rank_feed` is the pure ranking function. The Week 3 `/search` endpoint and its lazy sentence-encoder behavior remain unchanged.
+
+
+## Posts and spam moderation — Week 9
+
+### Create a post — `POST /posts`
+
+Request:
+
+```json
+{"user_id": 1, "content": "A new post"}
+```
+
+- `user_id` must identify an existing user.
+- `content` must contain at least one non-whitespace character.
+- Returns `201 Created` with the saved post, including `spam_status`.
+- `spam_status` is `ok`, `spam`, or `unchecked`.
+- Moderation never rejects or deletes a post. A filter failure leaves it `unchecked`.
+- An unknown user returns `404`; invalid input returns `422`.
+
+### Update post content — `PATCH /posts/{post_id}`
+
+Request:
+
+```json
+{"content": "Updated post text"}
+```
+
+- Re-runs the active spam filter when content is changed.
+- Returns the updated post, including its new `spam_status`.
+- A missing post returns `404`; invalid input returns `422`.
+
+### Suggest a funnier rewrite — `POST /funnyfy`
+
+Request:
+
+```json
+{"text": "My code has bugs."}
+```
+
+Success response:
+
+```json
+{
+  "original": "My code has bugs.",
+  "rewritten": "My code has bugs, but at least they are well-documented.",
+  "style": "pun",
+  "model": "local-model-name"
+}
+```
+
+- `text` must contain 1–500 non-whitespace characters.
+- The local model must call the `propose_rewrite(rewritten_text, style)` tool.
+- `style` is `pun`, `sarcasm`, or `absurd`; `rewritten_text` is 1–500 characters.
+- This is a suggestion only: it does not modify or save a post.
+- Returns `422` for invalid input, `503` when the local LLM is unavailable or times out,
+  and `502` if no valid tool call is returned after one retry.
+
+### Compare both spam filters — `POST /moderation/check`
+
+Request:
+
+```json
+{"text": "Text to inspect"}
+```
+
+Returns independent results for `classifier` and `llm`, each with a nullable boolean
+`verdict`, `category`, `reason`, and `latency_ms`. A failed filter has a null verdict
+(and null category/reason); the other filter still runs. This endpoint saves nothing.
+
+### Environment
+
+- `SPAM_FILTER`: `classifier` (default), `llm`, or `off`.
+- `LLM_URL`: full local chat-completions endpoint URL.
+- `LLM_MODEL`: local model identifier.
+- `LLM_TIMEOUT_SECONDS`: request timeout; defaults to `30`.

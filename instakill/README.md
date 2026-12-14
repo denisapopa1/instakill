@@ -10,7 +10,7 @@ Python 3.11 or newer is required.
 python -m venv .venv
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,moderation]"
 python -m scripts.seed_db
 uvicorn app.main:app --reload
 ```
@@ -58,3 +58,38 @@ pytest
 The tests cover the pure Week 3 retrieval functions, the Week 4 pure ranking function (ordering, tie-break, determinism, and input immutability), and the `/feed` API with an isolated temporary SQLite database.
 
 
+
+
+## Week 9 — moderation and funnyfy
+
+Install the optional CPU model dependencies with `pip install -e ".[moderation]"`.
+The specialist classifier is loaded lazily on the first moderated post. Its model
+cache is managed by Hugging Face and model files are not stored in this repository.
+
+The default spam filter is `classifier`. Configure `SPAM_FILTER=llm` to use the local
+LLM for post moderation, or `SPAM_FILTER=off` to leave posts `unchecked`. For the
+local LLM, set `LLM_URL`, `LLM_MODEL`, and optionally `LLM_TIMEOUT_SECONDS` (default
+30). The endpoint must be an OpenAI-compatible local chat-completions server.
+
+Week 9 endpoints:
+- `POST /posts` creates a post and returns its `spam_status`.
+- `PATCH /posts/{id}` updates content and re-runs moderation.
+- `POST /funnyfy` returns a tool-validated rewrite suggestion without saving it.
+- `POST /moderation/check` runs both spam filters without saving anything.
+
+Moderation never blocks or deletes a post. See `docs/moderation.md` and
+`docs/api-contract.md` for behavior and response contracts.
+
+For a local Ollama-compatible server in Windows PowerShell, set the values for the
+server and model you have installed before starting Uvicorn:
+
+```powershell
+$env:SPAM_FILTER = "classifier"
+$env:LLM_URL = "http://localhost:11434/v1/chat/completions"
+$env:LLM_MODEL = "your-local-model-name"
+$env:LLM_TIMEOUT_SECONDS = "30"
+uvicorn app.main:app --reload
+```
+
+The LLM URL is restricted to loopback hosts (`localhost`, `127.0.0.1`, or `::1`) so
+the application does not send prompts to a hosted API.
