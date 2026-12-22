@@ -1,9 +1,16 @@
+
+import os
 import sqlite3
 from pathlib import Path
 from contextlib import contextmanager
 from collections.abc import Iterator
 
-DB_PATH = Path(__file__).resolve().parent.parent.parent / "instakill.db"
+DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent.parent / "instakill.db"
+
+DB_PATH = Path(
+    os.getenv("INSTAKILL_DB_PATH", str(DEFAULT_DB_PATH))
+).expanduser().resolve()
+
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS user (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -38,8 +45,11 @@ CREATE INDEX IF NOT EXISTS idx_like_user ON "like"(user_id);
 CREATE INDEX IF NOT EXISTS idx_like_post ON "like"(post_id);
 '''
 
+
 @contextmanager
 def get_connection() -> Iterator[sqlite3.Connection]:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -53,15 +63,21 @@ def get_connection() -> Iterator[sqlite3.Connection]:
     finally:
         conn.close()
 
+
 def init_db() -> None:
     with get_connection() as conn:
         conn.executescript(SCHEMA)
-        # Existing Week 1-7 databases need a safe additive migration.
-        columns = {row["name"] for row in conn.execute("PRAGMA table_info(post)").fetchall()}
+
+        columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(post)").fetchall()
+        }
+
         if "spam_status" not in columns:
             conn.execute(
                 "ALTER TABLE post ADD COLUMN spam_status TEXT NOT NULL DEFAULT 'unchecked'"
             )
+
 
 if __name__ == "__main__":
     init_db()
